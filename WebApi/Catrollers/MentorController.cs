@@ -1,11 +1,13 @@
 using Application.DTOs.Mentors;
 using Application.interfaces;
 using Application.Responses;
+using Domain.Filters;
 using Domain.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace WebApi.Catrollers;
-
+[Authorize]
 [ApiController]
 [Route("api/[controller]")]
 public class MentorController(IMentorService mentorService) : ControllerBase
@@ -37,8 +39,8 @@ public class MentorController(IMentorService mentorService) : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ApiResponse<List<MentorDto>>> GetMentor()
+    public async Task<PagedResponse<List<MentorDto>>> GetMentor([FromQuery]MentorFilter filter)
     {
-        return await mentorService1.GetMentor();
+        return await mentorService1.GetMentor(filter);
     }
 }

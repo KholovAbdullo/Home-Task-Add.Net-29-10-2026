@@ -1,11 +1,13 @@
 using Application.DTOs.Students;
 using Application.interfaces;
 using Application.Responses;
+using Domain.Filters;
 using Domain.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace WebApi.Catrollers;
-
+[Authorize]
 [ApiController]
 [Route("api/[controller]")]
 public class StudentController(IStudentServices studentServices) : ControllerBase
@@ -37,8 +39,8 @@ public class StudentController(IStudentServices studentServices) : ControllerBas
     }
 
     [HttpGet]
-    public async Task<ApiResponse<List<StudentDto>>> GetStudents()
+    public async Task<PagedResponse<List<StudentDto>>> GetStudents([FromQuery]StudentsFilter filter)
     {
-        return await studentServices1.GetStudents();
+        return await studentServices1.GetStudents(filter);
     }
 }

@@ -1,11 +1,13 @@
 using Application.DTOs.Courses;
 using Application.interfaces;
 using Application.Responses;
+using Domain.Filters;
 using Domain.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace WebApi.Catrollers;
-
+[Authorize]
 [ApiController]
 [Route("api/[controller]")]
 public class CoursesController(ICourseService courseService) : ControllerBase
@@ -37,8 +39,8 @@ public class CoursesController(ICourseService courseService) : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ApiResponse<List<CourseDto>>> GetCourses()
+    public async Task<PagedResponse<List<CourseDto>>> GetCourses([FromQuery]CoursesFilter filter)
     {
-        return await course.GetCourses();
+        return await course.GetCourses(filter);
     }
 }

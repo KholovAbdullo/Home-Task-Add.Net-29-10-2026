@@ -2,6 +2,7 @@ using System.Net;
 using Application.DTOs.Courses;
 using Application.interfaces;
 using Application.Responses;
+using Domain.Filters;
 using Domain.interfaces;
 using Domain.Models;
 using Infrastructure.Repository;
@@ -56,10 +57,13 @@ public class CourseService(ICoursesRepository coursesRepository) : ICourseServic
         return new ApiResponse<CourseDto>(HttpStatusCode.OK, "Courses!",course);
     }
 
-    public async Task<ApiResponse<List<CourseDto>>> GetCourses()
+    public async Task<PagedResponse<List<CourseDto>>> GetCourses(CoursesFilter filter)
     {
-        var res = await courseRepository1.GetCourses();
-        var course = res.Select(c=>new CourseDto
+        filter ??= new CoursesFilter();
+        filter.Page = Math.Max(1, filter.Page);
+        filter.PageSize = Math.Clamp(filter.PageSize, 1, 100);
+        var (courses, totalRecords) = await courseRepository1.GetCourses(filter);
+        var course = courses.Select(c=>new CourseDto
         {
             Id=c.Id,
             Title=c.Title,
@@ -67,8 +71,33 @@ public class CourseService(ICoursesRepository coursesRepository) : ICourseServic
             DurationWeeks=c.DurationWeeks
         }).ToList();
 
-        return new ApiResponse<List<CourseDto>>(HttpStatusCode.OK, "List Courses!", course);
+        var totalPages = (int)Math.Ceiling(totalRecords / (double)filter.PageSize);
+        return new PagedResponse<List<CourseDto>>(HttpStatusCode.OK, "List Courses!", course,totalRecords,filter.Page,filter.PageSize,totalPages);
     }
+
+    public async Task<ApiResponse<List<CourseStatisticsDto>>> GetLeastPopularCourses()
+    {
+        var res = await courseRepository1.GetLeastPopularCourses();
+        var course = res.Select(x=>new CourseStatisticsDto
+        {
+            Id=x.Id,
+            Title=x.Title,
+            StudentsCount=x.Groups.Sum(x=>x.StudentGroups.Count)
+        }).ToList();
+
+        return new ApiResponse<List<CourseStatisticsDto>>(HttpStatusCode.OK, "Courses",course);
+    }
+
+    public Task<ApiResponse<CourseStatisticsDto>> GetMostPopularCourse()
+    {
+        throw new NotImplementedException();
+    }
+
+    public Task<ApiResponse<List<CourseStatisticsDto>>> GetTopThreeCourses()
+    {
+        throw new NotImplementedException();
+    }
+
 
     public async Task<ApiResponse<bool>> UpdateCourses(int id,UpdateCourseDto courseDto)
     {

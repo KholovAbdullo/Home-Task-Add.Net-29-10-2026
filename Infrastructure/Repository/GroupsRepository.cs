@@ -1,71 +1,121 @@
 using Dapper;
+using Domain.Filters;
 using Domain.interfaces;
 using Domain.Models;
 using Infrastructure.Data;
+using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure.Repository;
 
 public class GroupsRepository(Database database) : IGroupsRepository
 {
     private Database database1 = database;
+
     public async Task<bool> AddGroup(Groups group)
     {
-        using var conn=database1.Connection();
-        conn.Open();
-        var query="insert into Groups(name,course_id,mentor_id,startDate,EndDate) values(@name,@course_id,@mentor_id,@startDate,@EndDate)";
-        var result = await conn.ExecuteAsync(query,group);
-        return result>0;
+        database1.Groups.Add(group);
+        var res = await database1.SaveChangesAsync();
+        return res>0;
     }
 
     public async Task<bool> DeleteGroup(int groupId)
     {
-        using var conn=database1.Connection();
-        conn.Open();
-        var query="delete from Groups where id=@groupId";
-        var result=await conn.ExecuteAsync(query,new{groupId});
-        return result>0;
+        var res = await database1.Groups.FirstOrDefaultAsync(x=>x.Id==groupId);
+        if (res != null)
+        {
+            database1.Groups.Remove(res);
+        }
+
+        var re = await database1.SaveChangesAsync();
+        return re>0;
     }
 
-    public Task<List<Groups>> GetEmptyGroups()
+    public async Task<List<DateOnly>> GetAllStartDates()
     {
-        throw new NotImplementedException();
+        return await database1.Groups.Select(x => x.StartDate).ToListAsync();
     }
 
+    public async Task<List<Groups>> GetEmptyGroups()
+    {
+        return await database1.Groups.Where(x=>x.StudentGroups.Count==0).ToListAsync();
+    }
 
     public async Task<Groups> GetGroup(int groupId)
     {
-        using var con=database1.Connection();
-        con.Open();
-        var query="select * from Groups where id=@groupId";
-        var result=await con.QuerySingleAsync<Groups>(query,new{groupId});
-        return result;
+        var res = await database1.Groups.Include(x=>x.Courses).Include(x=>x.Mentors).Include(x=>x.StudentGroups).FirstOrDefaultAsync(x=>x.Id==groupId);
+        if (res == null)
+        {
+            return null!;
+        }
+
+        return res;
     }
 
-    public async Task<List<Groups>> GetGroups()
+    public async Task<(List<Groups> groups, int TotalCount)> GetGroups(GroupsFilter filter)
     {
-        using var conn=database1.Connection();
-        conn.Open();
-        var query=await conn.QueryAsync<Groups>("select * from Groups");
-        return query.ToList();
+        IQueryable<Groups> group=database1.Groups.AsNoTracking();
+
+        if (!string.IsNullOrWhiteSpace(filter.GroupName))
+        {
+            group = group.Where(x=>x.GroupName.ToLower().Contains(filter.GroupName.ToLower()));
+        }
+
+        if (filter.CourseId.HasValue)
+        {
+            group = group.Where(x=>x.CourseId==filter.CourseId);
+        }
+
+        if (filter.MentorId.HasValue)
+        {
+            group = group.Where(x=>x.MentorId==filter.MentorId);
+        }
+
+        if (filter.StartDate.HasValue)
+        {
+            group = group.Where(x=>x.StartDate==filter.StartDate);
+        }
+
+        if (filter.EndDate.HasValue)
+        {
+            group = group.Where(x=>x.EndDate==filter.EndDate);
+        }
+
+        var totalRecords = await group.CountAsync();
+
+        var offset = ((long)filter.Page-1)*filter.PageSize;
+
+        if (offset>int.MaxValue)
+        {
+            return (new List<Groups>(), totalRecords);
+        }
+
+        var pageGroups=await group
+            .OrderBy(x=>x.Id)
+            .Skip((int)offset)
+            .Take(filter.PageSize)
+            .ToListAsync();
+
+        return (pageGroups, totalRecords);
     }
 
-    public Task<List<StudentGroups>> GetStudentsPerGroup()
+    public async Task<int> GetTotalGroupsCount()
     {
-        throw new NotImplementedException();
+        return await database1.Groups.CountAsync();
     }
 
-
-    public async Task<bool> UpdateGroup(int id,Groups group)
+    public async Task<bool> UpdateGroup(int id, Groups group)
     {
-        using var conn=database1.Connection();
-        conn.Open();
-        var query="update Groups set GroupName=@GroupName,course_id=@course_id,mentor_id=@mentor_id,startDate=@startDate,EndDate=@EndDate where id=@id";
-        var result=await conn.ExecuteAsync(query,new {id,group.GroupName,group.CourseId,group.MentorId,group.StartDate,group.EndDate});
-        return result>0;
-    }
+        var res = await database1.Groups.FirstOrDefaultAsync(x=>x.Id==id);
+        if (res != null)
+        {
+            res.GroupName=group.GroupName;
+            res.CourseId=group.CourseId;
+            res.MentorId=group.MentorId;
+            res.StartDate=group.StartDate;
+            res.EndDate=group.EndDate;
+        }
 
-    Task<List<Groups>> IGroupsRepository.GetStudentsPerGroup()
-    {
-        throw new NotImplementedException();
+        var re = await database1.SaveChangesAsync();
+        return re>0;
     }
 }

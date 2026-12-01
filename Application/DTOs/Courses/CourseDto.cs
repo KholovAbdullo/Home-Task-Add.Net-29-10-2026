@@ -1,3 +1,5 @@
+using Application.DTOs.Groups;
+
 namespace Application.DTOs.Courses;
 
 public class CourseDto
@@ -6,4 +8,5 @@ public class CourseDto
     public string Title { get; set; } = null!;
     public string Description { get; set; } = null!;
     public int DurationWeeks { get; set; }
+    public List<GroupDto> Groups { get; set; } = [];
 }

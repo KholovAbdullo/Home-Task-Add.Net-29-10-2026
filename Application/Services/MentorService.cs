@@ -2,6 +2,7 @@ using System.Net;
 using Application.DTOs.Mentors;
 using Application.interfaces;
 using Application.Responses;
+using Domain.Filters;
 using Domain.interfaces;
 using Domain.Models;
 using Infrastructure.Repository;
@@ -38,10 +39,13 @@ public class MentorService(IMentorRepository mentorRepository) : IMentorService
         : new ApiResponse<bool>(HttpStatusCode.InternalServerError, "Not Delete!",res);
     }
 
-    public async Task<ApiResponse<List<MentorDto>>> GetMentor()
+    public async Task<PagedResponse<List<MentorDto>>> GetMentor(MentorFilter filter)
     {
-        var res = await mentorRepository1.GetMentor();
-        var mentor = res.Select(m=>new MentorDto
+        filter ??= new MentorFilter();
+        filter.Page = Math.Max(1, filter.Page);
+        filter.PageSize = Math.Clamp(filter.PageSize, 1, 100);
+        var (mentors, totalRecords) = await mentorRepository1.GetMentor(filter);
+        var mentor = mentors.Select(m=>new MentorDto
         {
             Id=m.Id,
             Fullname=m.Fullname,
@@ -50,7 +54,8 @@ public class MentorService(IMentorRepository mentorRepository) : IMentorService
             Specialization=m.Specialization  
         }).ToList();
 
-        return new ApiResponse<List<MentorDto>>(HttpStatusCode.OK, "List Mentors!",mentor);
+        var totalPages = (int)Math.Ceiling(totalRecords / (double)filter.PageSize);
+        return new PagedResponse<List<MentorDto>>(HttpStatusCode.OK, "List Mentors!",mentor,totalRecords,filter.Page,filter.PageSize,totalPages);
     }
 
     public async Task<ApiResponse<MentorDto>> GetMentors(int mentorId)
@@ -72,6 +77,13 @@ public class MentorService(IMentorRepository mentorRepository) : IMentorService
 
         return new ApiResponse<MentorDto>(HttpStatusCode.OK, "Mentor!",mentor);
     }
+
+    public async Task<ApiResponse<int>> GetTotalMentorsCount()
+    {
+        var count = await mentorRepository1.GetTotalMentorsCount();
+        return new ApiResponse<int>(HttpStatusCode.OK,"Success",count);
+    }
+
 
     public async Task<ApiResponse<bool>> UpdateMentor(int id, UpdateMentorDto mentorDto)
     {

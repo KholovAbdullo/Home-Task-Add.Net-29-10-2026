@@ -1,3 +1,5 @@
+using Application.DTOs.Groups;
+
 namespace Application.DTOs.Mentors;
 
 public class MentorDto
@@ -7,4 +9,5 @@ public class MentorDto
     public string Email { get; set; } = null!;
     public string Phone { get; set; } = null!;
     public string Specialization { get; set; } = null!;
+    public List<GroupDto> Groups { get; set; } = [];
 }

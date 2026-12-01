@@ -1,3 +1,4 @@
+using Domain.Filters;
 using Domain.Models;
 
 namespace Domain.interfaces;
@@ -8,7 +9,6 @@ public interface IMentorRepository
     Task<bool> UpdateMentor(int id,Mentors mentor);
     Task<bool> DeleteMentor(int mentorId);
     Task<Mentors> GetMentors(int mentorId);
-    Task<List<Mentors>> GetMentor();
-    Task<Mentors> GetMentorWithMostStudents();
-    Task<List<Mentors>> GetMentorsWithMultipleCourses();
+    Task<(List<Mentors> mentors, int TotalCount)> GetMentor(MentorFilter filter);
+    Task<int> GetTotalMentorsCount();
 }

@@ -1,12 +1,14 @@
 using Application.DTOs.StudentGroups;
 using Application.interfaces;
 using Application.Responses;
+using Domain.Filters;
 using Domain.interfaces;
 using Domain.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace WebApi.Catrollers;
-
+[Authorize]
 [ApiController]
 [Route("api/[controller]")]
 public class StudentGroupController(IStudentGroupsService studentGroupsService) : ControllerBase
@@ -38,8 +40,8 @@ public class StudentGroupController(IStudentGroupsService studentGroupsService) 
     }
 
     [HttpGet]
-    public async Task<ApiResponse<List<StudentGroupDto>>> GetStudentGroups()
+    public async Task<PagedResponse<List<StudentGroupDto>>> GetStudentGroups([FromQuery]StudentGroupFilter filter)
     {
-        return await studentGroupsService1.GetStudentGroups();
+        return await studentGroupsService1.GetStudentGroups(filter);
     }
 }

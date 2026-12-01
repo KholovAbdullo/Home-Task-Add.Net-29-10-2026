@@ -1,75 +1,115 @@
 using Dapper;
+using Domain.Filters;
 using Domain.interfaces;
 using Domain.Models;
 using Infrastructure.Data;
+using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure.Repository;
 
 public class CourseRepository(Database database) : ICoursesRepository
 {
     private Database database1 = database;
+
     public async Task<bool> AddCourses(Courses courses)
     {
-        using var conn=database1.Connection();
-        conn.Open();
-        var query="insert into Courses(title,description,durationWeeks) values(@title,@description,@durationWeeks)";
-        var result=await conn.ExecuteAsync(query,courses);
-        return result>0;
+        database1.Courses.Add(courses);
+        var res = await database1.SaveChangesAsync();
+        return res>0;
     }
 
     public async Task<bool> DeleteCourses(int courseId)
     {
-        using var conn=database1.Connection();
-        conn.Open();
-        var query="delete from Courses where id=@courseId";
-        var result=await conn.ExecuteAsync(query,new{courseId});
-        return result>0;
+        var res = await database1.Courses.FirstOrDefaultAsync(x=>x.Id==courseId);
+        if (res != null)
+        {
+            database1.Courses.Remove(res);
+        }
+
+        var re = await database1.SaveChangesAsync();
+        return re>0;
     }
 
     public async Task<Courses> GetCourse(int courseId)
     {
-        using var conn=database1.Connection();
-        conn.Open();
-        var query="select * from Courses where id=@courseId";
-        var result=await conn.QuerySingleAsync<Courses>(query,new{courseId});
-        return result;
+        var res = await database1.Courses.Include(x=>x.Groups).FirstOrDefaultAsync(x=>x.Id==courseId);
+        if (res == null)
+        {
+            return null!;
+        }
+
+        return res;
     }
 
-    public async Task<List<Courses>> GetCourses()
+    public async Task<(List<Courses> courses, int TotalCount)> GetCourses(CoursesFilter filter)
     {
-        using var conn=database1.Connection();
-        conn.Open();
-        var query=await conn.QueryAsync<Courses>("select * from Courses");
-        return query.ToList();
+        IQueryable<Courses> course = database1.Courses.AsNoTracking();
+
+        if (!string.IsNullOrWhiteSpace(filter.Title))
+        {
+            course=course.Where(x=>x.Title.ToLower().Contains(filter.Title.ToLower()));
+        }
+    
+        if (!string.IsNullOrWhiteSpace(filter.Description))
+        {
+            course = course.Where(x=>x.Description.ToLower().Contains(filter.Description.ToLower()));
+        }
+    
+        if (filter.DurationWeeks.HasValue)
+        {
+            course=course.Where(x=>x.DurationWeeks==filter.DurationWeeks);
+        }
+    
+        var totalRecords = await course.CountAsync();
+    
+        var offset=((long)filter.Page-1)*filter.PageSize;
+    
+        if (offset>int.MaxValue)
+        {
+            return (new List<Courses>(), totalRecords);
+        }
+    
+        var pageCourses=await course
+            .OrderBy(x=>x.Id)
+            .Skip((int)offset)
+            .Take(filter.PageSize)
+            .ToListAsync();
+    
+        return (pageCourses, totalRecords);
     }
 
-    public Task<List<Courses>> GetLeastPopularCourses()
+    public async Task<List<Courses>> GetLeastPopularCourses()
     {
-        throw new NotImplementedException();
+        return await database1.Courses.OrderBy(x=>x.Groups.Count).ToListAsync();
     }
 
-    public Task<Courses> GetMostPopularCourse()
+    public async Task<Courses> GetMostPopularCourse()
     {
-        throw new NotImplementedException();
+        var res = await database1.Courses.OrderByDescending(x=>x.Groups.Count).FirstOrDefaultAsync();
+        return res!;
     }
 
-    public Task<List<Courses>> GetTopThreeCourses()
+    public async Task<List<Courses>> GetTopThreeCourses()
     {
-        throw new NotImplementedException();
+        return await database1.Courses.OrderByDescending(x=>x.Groups.Count).Take(3).ToListAsync();
     }
 
-
-    public async Task<bool> UpdateCourses(int id,Courses courses)
+    public async Task<int> GetTotalCoursesCount()
     {
-        using var conn=database1.Connection();
-        conn.Open();
-        var query="Update Courses set title=@title,description=@description,durationWeeks=@durationWeeks where id=@id";
-        var result=await conn.ExecuteAsync(query,new {id,courses.Title,courses.Description,courses.DurationWeeks});
-        return result>0;
+        return await database1.Courses.CountAsync();
     }
 
-    Task<List<Courses>> ICoursesRepository.GetStudentsPerCourse()
+    public async Task<bool> UpdateCourses(int id, Courses courses)
     {
-        throw new NotImplementedException();
+        var res = await database1.Courses.FirstOrDefaultAsync(x=>x.Id==id);
+        if (res != null)
+        {
+            res.Title=courses.Title;
+            res.Description=courses.Description;
+            res.DurationWeeks=courses.DurationWeeks;
+        }
+
+        var re = await database1.SaveChangesAsync();
+        return re>0;
     }
 }

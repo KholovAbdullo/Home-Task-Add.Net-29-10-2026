@@ -2,6 +2,7 @@ using System.Net;
 using Application.DTOs.Groups;
 using Application.interfaces;
 using Application.Responses;
+using Domain.Filters;
 using Domain.interfaces;
 using Domain.Models;
 using Infrastructure.Repository;
@@ -38,6 +39,35 @@ public class GroupsService(IGroupsRepository groupsRepository) : IGroupsService
         : new ApiResponse<bool>(HttpStatusCode.InternalServerError, "Not Delete!", res);
     }
 
+    public async Task<ApiResponse<List<GroupStartDateDto>>> GetAllStartDates()
+    {
+        var dates = await groupsRepository1.GetAllStartDates();
+
+        var result = dates.Select(x => new GroupStartDateDto
+        {
+            StartDate=x
+        }).ToList();
+
+        return new ApiResponse<List<GroupStartDateDto>>(HttpStatusCode.OK,"Success",result);
+    }
+
+    public async Task<ApiResponse<List<GroupDto>>> GetEmptyGroups()
+    {
+        var groups = await groupsRepository1.GetEmptyGroups();
+        var result = groups.Select(x => new GroupDto
+        {
+            Id=x.Id,
+            GroupName=x.GroupName,
+            CourseId=x.CourseId,
+            MentorId=x.MentorId,
+            StartDate=x.StartDate,
+            EndDate=x.EndDate
+        }).ToList();
+
+        return new ApiResponse<List<GroupDto>>(HttpStatusCode.OK,"Success",result);
+    }
+
+
     public async Task<ApiResponse<GroupDto>> GetGroup(int groupId)
     {
         var res = await groupsRepository1.GetGroup(groupId);
@@ -59,10 +89,13 @@ public class GroupsService(IGroupsRepository groupsRepository) : IGroupsService
         return new ApiResponse<GroupDto>(HttpStatusCode.OK, "Group!",group);
     }
 
-    public async Task<ApiResponse<List<GroupDto>>> GetGroups()
+    public async Task<PagedResponse<List<GroupDto>>> GetGroups(GroupsFilter filter)
     {
-        var res = await groupsRepository1.GetGroups();
-        var group = res.Select(g=>new GroupDto
+        filter ??= new GroupsFilter();
+        filter.Page = Math.Max(1, filter.Page);
+        filter.PageSize = Math.Clamp(filter.PageSize, 1, 100);
+        var (groups, totalRecords) = await groupsRepository1.GetGroups(filter);
+        var group = groups.Select(g=>new GroupDto
         {
             Id = g.Id,
             GroupName = g.GroupName,
@@ -72,8 +105,15 @@ public class GroupsService(IGroupsRepository groupsRepository) : IGroupsService
             EndDate = g.EndDate
         }).ToList();
 
-        return new ApiResponse<List<GroupDto>>(HttpStatusCode.OK, "List Group!",group);
+        var totalPages = (int)Math.Ceiling(totalRecords / (double)filter.PageSize);
+        return new PagedResponse<List<GroupDto>>(HttpStatusCode.OK, "List Group!",group,totalRecords,filter.Page,filter.PageSize,totalPages);
     }
+
+    public Task<ApiResponse<int>> GetTotalGroupsCount()
+    {
+        throw new NotImplementedException();
+    }
+
 
     public async Task<ApiResponse<bool>> UpdateGroup(int id,UpdateGroupDto groupDto)
     {

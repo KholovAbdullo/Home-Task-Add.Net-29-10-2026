@@ -2,11 +2,13 @@ using Application.DTOs.Groups;
 using Application.interfaces;
 using Application.Responses;
 using Application.Services;
+using Domain.Filters;
 using Domain.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace WebApi.Catrollers;
-
+[Authorize]
 [ApiController]
 [Route("api/[controller]")]
 public class GroupController(IGroupsService groupsService) : ControllerBase
@@ -38,8 +40,8 @@ public class GroupController(IGroupsService groupsService) : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ApiResponse<List<GroupDto>>> GetGroups()
+    public async Task<PagedResponse<List<GroupDto>>> GetGroups([FromQuery]GroupsFilter filter)
     {
-        return await groupsService1.GetGroups();
+        return await groupsService1.GetGroups(filter);
     }
 }

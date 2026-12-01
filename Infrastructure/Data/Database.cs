@@ -1,10 +1,25 @@
-using System.Data;
-using Npgsql;
+using Domain.Models;
+using Infrastructure.Configurations;
+using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure.Data;
 
-public class Database
+public class Database(DbContextOptions<Database> options):DbContext(options)
 {
-    private string connectionString = "Host=localhost;Port=5432;Database=ClassTask;Username=postgres;Password=1234";
-    public IDbConnection Connection() => new NpgsqlConnection(connectionString);
+    public DbSet<Courses> Courses { get; set; }
+    public DbSet<Groups> Groups { get; set; }
+    public DbSet<Mentors> Mentors { get; set; }
+    public DbSet<StudentGroups> StudentGroups { get; set; }
+    public DbSet<Students> Students { get; set; }
+    public DbSet<AppUser> AppUsers { get; set; }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.ApplyConfiguration(new CoursesConfiguration());
+        modelBuilder.ApplyConfiguration(new GroupsConfiguration());
+        modelBuilder.ApplyConfiguration(new MentorsConfiguration());
+        modelBuilder.ApplyConfiguration(new StudentGroupsConfiguration());
+        modelBuilder.ApplyConfiguration(new StudentsConfiguration());
+    }
+
 }
